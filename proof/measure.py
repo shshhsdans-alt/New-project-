@@ -8,8 +8,8 @@ import os
 import platform
 import subprocess
 import sys
-from contextlib import ExitStack
 import time
+from contextlib import ExitStack
 from importlib.metadata import distributions
 
 import psycopg

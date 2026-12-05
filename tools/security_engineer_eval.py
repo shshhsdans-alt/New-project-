@@ -323,6 +323,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         redteam_env = env.copy()
         redteam_env["ADA_TEST_DATABASE_URL"] = base_dsn
+        # The red-team CLI runs from the installed wheel; its package path no
+        # longer contains the checkout migrations, so bind the mounted source root.
+        redteam_env["ADAE_SQL_ROOT"] = str(ROOT)
         _run_stage(
             "database-backed-red-team",
             [

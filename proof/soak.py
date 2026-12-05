@@ -1,12 +1,26 @@
 """Run from the release checkout with PYTHONPATH=tests:src and a disposable migrated PostgreSQL database."""
-import asyncio, json, math, os, subprocess, time
+import asyncio
+import math
+import os
+import time
 from collections import Counter
+
 import psycopg
-from test_request_path_postgres import Env, CONSUMER
-from adae_testkit import new_tenant, KeySigner, add_trust_anchor, register_consumer, RECEIPT_SIGNER, revoke, ack_all
+from adae_testkit import (
+    RECEIPT_SIGNER,
+    KeySigner,
+    ack_all,
+    add_trust_anchor,
+    new_tenant,
+    register_consumer,
+    revoke,
+)
+from test_request_path_postgres import CONSUMER, Env
+
 from ada_ledger.delegation import delegation_digest
 from ada_ledger.postgres import LedgerRejected, PostgresLedger
 from ada_ledger.request_path import RequestDenied
+
 
 async def run():
     dsn=os.environ['ADA_TEST_DATABASE_URL']
@@ -56,7 +70,7 @@ async def run():
             await asyncio.gather(*(submit(i,epochs[i%2]) for i in range(batch*5,batch*5+5)))
         await asyncio.sleep(max(0,start+120-time.monotonic()))
         elapsed=time.monotonic()-start
-        assert counts==dict(active=1500,limited=20,revoked=1500,spend_ceiling_exceeded=2980),counts
+        assert counts=={'active': 1500, 'limited': 20, 'revoked': 1500, 'spend_ceiling_exceeded': 2980},counts
         with psycopg.connect(dsn) as db:
             for (env,chain),accepted in zip(groups,[1500,20],strict=True):
                 assert db.execute('select count(*) from public.ada_accepted_actions where tenant_id=%s',(env.tenant,)).fetchone()==(accepted,)
@@ -68,5 +82,19 @@ async def run():
     delta=fds()-before
     assert delta==0,delta
     latency.sort()
-    return dict(revision=os.environ["ADAE_SHA"],role='service_role',postgres=version,requests=len(latency),duration_s=elapsed,rate=len(latency)/elapsed,counts=counts,client_fd_delta=delta,latency_ms={f'p{p}':latency[math.ceil(len(latency)*p/100)-1] for p in [50,95,99]},scope='signed v4 acceptance; synthetic workload identity; no mTLS or CA rollover')
+    return {
+        "revision": os.environ["ADAE_SHA"],
+        "role": "service_role",
+        "postgres": version,
+        "requests": len(latency),
+        "duration_s": elapsed,
+        "rate": len(latency) / elapsed,
+        "counts": counts,
+        "client_fd_delta": delta,
+        "latency_ms": {
+            f"p{p}": latency[math.ceil(len(latency) * p / 100) - 1]
+            for p in [50, 95, 99]
+        },
+        "scope": "signed v4 acceptance; synthetic workload identity; no mTLS or CA rollover",
+    }
 
